@@ -42,6 +42,7 @@ const activities: Activity[] = [
     account: {
       comment: null,
       createdAt: new Date('2025-05-31T13:00:13.940Z'),
+      creditLimit: null,
       currency: 'USD',
       id: '776bd1e9-b2f6-4f7e-933d-18756c2f0625',
       name: 'Trading Account',
@@ -106,6 +107,7 @@ const activities: Activity[] = [
     account: {
       comment: null,
       createdAt: new Date('2025-05-31T13:00:13.940Z'),
+      creditLimit: null,
       currency: 'USD',
       id: '776bd1e9-b2f6-4f7e-933d-18756c2f0625',
       name: 'Trading Account',
@@ -170,6 +172,7 @@ const activities: Activity[] = [
     account: {
       comment: null,
       createdAt: new Date('2025-05-31T13:00:13.940Z'),
+      creditLimit: null,
       currency: 'USD',
       id: '776bd1e9-b2f6-4f7e-933d-18756c2f0625',
       name: 'Trading Account',
@@ -234,6 +237,7 @@ const activities: Activity[] = [
     account: {
       comment: null,
       createdAt: new Date('2025-05-31T13:00:13.940Z'),
+      creditLimit: null,
       currency: 'USD',
       id: '776bd1e9-b2f6-4f7e-933d-18756c2f0625',
       name: 'Trading Account',
@@ -298,6 +302,7 @@ const activities: Activity[] = [
     account: {
       comment: null,
       createdAt: new Date('2025-05-31T13:00:13.940Z'),
+      creditLimit: null,
       currency: 'USD',
       id: '776bd1e9-b2f6-4f7e-933d-18756c2f0625',
       name: 'Trading Account',

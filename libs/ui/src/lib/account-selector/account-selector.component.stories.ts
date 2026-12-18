@@ -18,6 +18,7 @@ const ACCOUNTS: AccountWithPlatform[] = [
   {
     comment: null,
     createdAt: new Date('2024-01-01'),
+    creditLimit: null,
     currency: 'USD',
     id: '3ef7e6d9-4598-4eb2-b0e8-00e61cfc0ea6',
     name: 'Coinbase Account',
@@ -33,6 +34,7 @@ const ACCOUNTS: AccountWithPlatform[] = [
   {
     comment: null,
     createdAt: new Date('2024-01-01'),
+    creditLimit: null,
     currency: 'USD',
     id: 'd191b2d5-9d5a-4c5f-9d55-6f0e5f6a7b8c',
     name: 'Private Banking Account',
@@ -48,6 +50,7 @@ const ACCOUNTS: AccountWithPlatform[] = [
   {
     comment: null,
     createdAt: new Date('2024-01-01'),
+    creditLimit: null,
     currency: 'USD',
     id: '9da3a8a7-4795-43e3-a6db-ccb914189737',
     name: 'Trading Account',
@@ -63,6 +66,7 @@ const ACCOUNTS: AccountWithPlatform[] = [
   {
     comment: null,
     createdAt: new Date('2024-01-01'),
+    creditLimit: null,
     currency: 'EUR',
     id: '267ec888-cb57-45d0-8085-938017417a2e',
     name: 'Savings Account',

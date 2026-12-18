@@ -9,6 +9,7 @@ const accounts: AccountWithPlatform[] = [
   {
     comment: null,
     createdAt: new Date('2025-06-01T06:53:10.569Z'),
+    creditLimit: null,
     currency: 'USD',
     id: '733110b6-7c55-44eb-8cc5-c4c3e9d48a79',
     name: 'Trading Account',
@@ -24,6 +25,7 @@ const accounts: AccountWithPlatform[] = [
   {
     comment: null,
     createdAt: new Date('2025-06-01T06:48:53.055Z'),
+    creditLimit: null,
     currency: 'USD',
     id: '24ba27d6-e04b-4fb4-b856-b24c2ef0422a',
     name: 'Investment Account',
