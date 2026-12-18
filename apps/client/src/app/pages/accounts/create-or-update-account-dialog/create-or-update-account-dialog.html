@@ -43,6 +43,25 @@
         }}</span>
       </mat-form-field>
     </div>
+    <div>
+      <mat-form-field appearance="outline" class="w-100">
+        <mat-label i18n>Credit Limit</mat-label>
+        <input
+          formControlName="creditLimit"
+          matInput
+          min="0"
+          type="number"
+          (keydown.enter)="$event.stopPropagation()"
+        />
+        <span class="ms-2" matTextSuffix>{{
+          accountForm.get('currency')?.value
+        }}</span>
+        <mat-hint i18n
+          >A negative cash balance counts as a liability, e.g. a
+          securities-based loan</mat-hint
+        >
+      </mat-form-field>
+    </div>
     <div [class.d-none]="platforms.length < 1">
       <mat-form-field appearance="outline" class="w-100">
         <mat-label i18n>Platform</mat-label>

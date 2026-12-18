@@ -120,6 +120,7 @@ export class GfCreateOrUpdateAccountDialogComponent {
       accountId: [{ disabled: true, value: this.data.account.id }],
       balance: [this.data.account.balance, Validators.required],
       comment: [this.data.account.comment],
+      creditLimit: [this.data.account.creditLimit, Validators.min(0)],
       currency: [this.data.account.currency, Validators.required],
       name: [this.data.account.name, Validators.required],
       platformId: [null, this.autocompleteObjectValidator()],
@@ -216,6 +217,7 @@ export class GfCreateOrUpdateAccountDialogComponent {
     const account: CreateAccountDto | UpdateAccountDto = {
       balance: this.accountForm.get('balance')?.value,
       comment: getStringOrNull(this.accountForm.get('comment')?.value),
+      creditLimit: this.accountForm.get('creditLimit')?.value ?? null,
       currency: this.accountForm.get('currency')?.value,
       id: this.accountForm.get('accountId')?.value,
       name: this.accountForm.get('name')?.value,

@@ -435,6 +435,7 @@ describe('PortfolioService', () => {
             balance: 2000,
             comment: null,
             createdAt: parseRequiredDate('2024-01-01'),
+            creditLimit: null,
             currency: 'USD',
             id: randomUUID(),
             name: 'USD',
@@ -474,6 +475,7 @@ describe('PortfolioService', () => {
         balance: 2000,
         comment: null,
         createdAt: parseRequiredDate('2024-01-01'),
+        creditLimit: null,
         currency: 'USD',
         id: randomUUID(),
         name: 'USD',
@@ -575,6 +577,126 @@ describe('PortfolioService', () => {
         )
         .mockResolvedValue({ accounts: {}, platforms: {} });
     };
+
+    it('should treat the drawn credit of an account with a credit line as a liability instead of negative cash', async () => {
+      setUpCashOnlyPortfolio({ baseCurrency: 'USD' });
+
+      jest
+        .spyOn(exchangeRateDataService, 'toCurrency')
+        .mockImplementation((aValue) => aValue);
+
+      jest.spyOn(accountService, 'getCashDetails').mockResolvedValue({
+        accounts: [
+          {
+            balance: -1000,
+            comment: null,
+            createdAt: parseRequiredDate('2024-01-01'),
+            creditLimit: 5000,
+            currency: 'USD',
+            id: randomUUID(),
+            name: 'Securities-based loan',
+            platformId: null,
+            updatedAt: parseRequiredDate('2024-01-01'),
+            userId: userDummyData.id
+          },
+          {
+            balance: 300,
+            comment: null,
+            createdAt: parseRequiredDate('2024-01-01'),
+            creditLimit: null,
+            currency: 'USD',
+            id: randomUUID(),
+            name: 'Cash',
+            platformId: null,
+            updatedAt: parseRequiredDate('2024-01-01'),
+            userId: userDummyData.id
+          }
+        ],
+        balanceInBaseCurrency: -700
+      });
+
+      jest.spyOn(symbolProfileService, 'getSymbolProfiles').mockResolvedValue([
+        {
+          assetClass: AssetClass.EQUITY,
+          countries: [],
+          currency: 'USD',
+          dataSource: DataSource.YAHOO,
+          holdings: [],
+          name: 'Apple Inc.',
+          sectors: [],
+          symbol: 'AAPL'
+        } as unknown as Awaited<
+          ReturnType<typeof symbolProfileService.getSymbolProfiles>
+        >[number]
+      ]);
+
+      const createPosition = ({
+        quantity,
+        symbol,
+        value
+      }: {
+        quantity: number;
+        symbol: string;
+        value: number;
+      }) => {
+        return {
+          symbol,
+          activitiesCount: 1,
+          currency: 'USD',
+          dataSource: DataSource.YAHOO,
+          dateOfFirstActivity: '2024-01-01',
+          dividend: new Big(0),
+          grossPerformance: new Big(0),
+          grossPerformancePercentage: new Big(0),
+          grossPerformancePercentageWithCurrencyEffect: new Big(0),
+          grossPerformanceWithCurrencyEffect: new Big(0),
+          investment: new Big(value),
+          marketPrice: 1,
+          netPerformance: new Big(-123),
+          netPerformancePercentage: new Big(0),
+          netPerformancePercentageWithCurrencyEffectMap: {},
+          netPerformanceWithCurrencyEffectMap: {},
+          quantity: new Big(quantity),
+          tags: [],
+          valueInBaseCurrency: new Big(value)
+        };
+      };
+
+      jest
+        .spyOn(portfolioCalculatorFactory, 'createCalculator')
+        .mockReturnValue({
+          getSnapshot: jest.fn().mockResolvedValue({
+            createdAt: parseRequiredDate('2024-01-01'),
+            currentValueInBaseCurrency: new Big(1300),
+            hasErrors: false,
+            positions: [
+              createPosition({ quantity: 10, symbol: 'AAPL', value: 2000 }),
+              createPosition({ quantity: -700, symbol: 'USD', value: -700 })
+            ]
+          })
+        } as unknown as ReturnType<
+          typeof portfolioCalculatorFactory.createCalculator
+        >);
+
+      const { holdings } = await portfolioService.getDetails({
+        filters: [],
+        userId: userDummyData.id
+      });
+
+      const cashHolding = holdings.find(({ assetProfile }) => {
+        return assetProfile.symbol === 'USD';
+      });
+
+      const equityHolding = holdings.find(({ assetProfile }) => {
+        return assetProfile.symbol === 'AAPL';
+      });
+
+      expect(cashHolding?.valueInBaseCurrency).toBe(300);
+      expect(cashHolding?.quantity).toBe(300);
+      expect(cashHolding?.netPerformance).toBe(0);
+      expect(cashHolding?.allocationInPercentage).toBeCloseTo(300 / 2300);
+      expect(equityHolding?.allocationInPercentage).toBeCloseTo(2000 / 2300);
+    });
 
     it('should return cash holdings when the calculator emits cash positions with the exchange-rate data source', async () => {
       setUpCashOnlyPortfolio();
@@ -1732,6 +1854,41 @@ describe('PortfolioService', () => {
       expect(summary.excludedAccountsAndActivities).toBe(0);
       expect(summary.totalAssetsInBaseCurrency).toBe(3000);
       expect(summary.totalValueInBaseCurrency).toBe(3000);
+    });
+
+    it('should move the drawn credit of accounts with a credit line from the cash to the liabilities without changing the net worth', async () => {
+      jest.spyOn(accountService, 'getCashDetails').mockResolvedValue({
+        accounts: [],
+        balanceInBaseCurrency: -1000
+      });
+
+      const portfolioCalculator = createPortfolioCalculator();
+
+      jest.spyOn(portfolioCalculator, 'getSnapshot').mockResolvedValue({
+        currentValueInBaseCurrency: new Big(2000),
+        dividendYieldPercent: new Big(0),
+        dividendYieldPercentWithCurrencyEffect: new Big(0),
+        totalCashInBaseCurrency: new Big(-1000),
+        totalInvestment: new Big(3000),
+        totalInvestmentWithCurrencyEffect: new Big(3000)
+      } as unknown as Awaited<ReturnType<PortfolioCalculator['getSnapshot']>>);
+
+      const summary = await getSummary({
+        portfolioCalculator,
+        balanceInBaseCurrency: -1000,
+        creditInBaseCurrency: 1000,
+        emergencyFundHoldingsValueInBaseCurrency: 0,
+        filteredValueInBaseCurrency: new Big(2000),
+        userCurrency: 'CHF',
+        userId: userDummyData.id
+      });
+
+      expect(summary.cash).toBe(0);
+      expect(summary.fireWealth.today.valueInBaseCurrency).toBe(2000);
+      expect(summary.liabilitiesInBaseCurrency).toBe(1000);
+      expect(summary.totalAssetsInBaseCurrency).toBe(3000);
+      expect(summary.totalCashInBaseCurrency).toBe(0);
+      expect(summary.totalValueInBaseCurrency).toBe(2000);
     });
 
     it('should value the open holdings of excluded accounts at the current market price', async () => {

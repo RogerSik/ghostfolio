@@ -106,6 +106,7 @@ export class ExportService {
         ({
           balances = [],
           comment,
+          creditLimit,
           currency,
           id,
           name,
@@ -128,6 +129,7 @@ export class ExportService {
               }
             ),
             comment,
+            creditLimit,
             currency,
             id,
             name,

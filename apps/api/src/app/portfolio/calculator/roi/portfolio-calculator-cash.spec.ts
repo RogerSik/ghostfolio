@@ -197,6 +197,7 @@ describe('PortfolioCalculator (ROI)', () => {
             balance: 0,
             comment: null,
             createdAt: parseRequiredDate('2023-12-31'),
+            creditLimit: null,
             currency: 'USD',
             id: accountId,
             name: 'USD',

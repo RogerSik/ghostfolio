@@ -716,6 +716,30 @@ export class PortfolioService {
       portfolioItemsNow[getAssetProfileIdentifier(position)] = position;
     }
 
+    // The drawn credit of accounts with a credit line is a liability, not
+    // negative cash: remove it from the cash holdings
+    const creditByCurrency = this.getCreditByCurrency({
+      cashDetails,
+      userCurrency
+    });
+
+    let creditInBaseCurrency = new Big(0);
+
+    for (const { dataSource, symbol } of positions) {
+      if (
+        creditByCurrency[symbol] &&
+        symbolProfileMap[getAssetProfileIdentifier({ dataSource, symbol })]
+          ?.assetSubClass === AssetSubClass.CASH
+      ) {
+        creditInBaseCurrency = creditInBaseCurrency.plus(
+          creditByCurrency[symbol].valueInBaseCurrency
+        );
+      }
+    }
+
+    const valueForAllocationInBaseCurrency =
+      filteredValueInBaseCurrency.plus(creditInBaseCurrency);
+
     for (const {
       activitiesCount,
       dataSource,
@@ -759,6 +783,39 @@ export class PortfolioService {
         continue;
       }
 
+      const credit =
+        assetProfile.assetSubClass === AssetSubClass.CASH
+          ? creditByCurrency[symbol]
+          : undefined;
+
+      if (credit) {
+        // Keep only the positive balances in the cash holding
+        const cashInBaseCurrency = valueInBaseCurrency.plus(
+          credit.valueInBaseCurrency
+        );
+
+        if (cashInBaseCurrency.gt(0) || includeAllHoldings) {
+          holdings.push({
+            ...this.getInitialCashPosition({
+              balance: cashInBaseCurrency.toNumber(),
+              currency: symbol
+            }),
+            activitiesCount,
+            tags,
+            allocationInPercentage: valueForAllocationInBaseCurrency.eq(0)
+              ? 0
+              : cashInBaseCurrency
+                  .div(valueForAllocationInBaseCurrency)
+                  .toNumber(),
+            dateOfFirstActivity: parseDate(dateOfFirstActivity),
+            marketPrice: 1,
+            quantity: quantity.plus(credit.value).toNumber()
+          });
+        }
+
+        continue;
+      }
+
       let markets: PortfolioPosition['markets'];
       let marketsAdvanced: PortfolioPosition['marketsAdvanced'];
 
@@ -774,9 +831,11 @@ export class PortfolioService {
         marketsAdvanced,
         marketPrice,
         tags,
-        allocationInPercentage: filteredValueInBaseCurrency.eq(0)
+        allocationInPercentage: valueForAllocationInBaseCurrency.eq(0)
           ? 0
-          : valueInBaseCurrency.div(filteredValueInBaseCurrency).toNumber(),
+          : valueInBaseCurrency
+              .div(valueForAllocationInBaseCurrency)
+              .toNumber(),
         assetProfile: {
           assetClass: assetProfile.assetClass,
           assetSubClass: assetProfile.assetSubClass,
@@ -896,6 +955,7 @@ export class PortfolioService {
         userCurrency,
         userId,
         balanceInBaseCurrency: cashDetails.balanceInBaseCurrency,
+        creditInBaseCurrency: creditInBaseCurrency.toNumber(),
         emergencyFundHoldingsValueInBaseCurrency:
           this.getEmergencyFundHoldingsValueInBaseCurrency({
             holdings
@@ -1906,6 +1966,42 @@ export class PortfolioService {
     });
   }
 
+  private getCreditByCurrency({
+    cashDetails,
+    userCurrency
+  }: {
+    cashDetails: CashDetails;
+    userCurrency: string;
+  }) {
+    const creditByCurrency: {
+      [currency: string]: { value: Big; valueInBaseCurrency: Big };
+    } = {};
+
+    for (const { balance, creditLimit, currency } of cashDetails.accounts) {
+      if (!creditLimit || creditLimit <= 0 || balance >= 0) {
+        continue;
+      }
+
+      const accountCurrency = currency ?? userCurrency;
+
+      const credit = (creditByCurrency[accountCurrency] ??= {
+        value: new Big(0),
+        valueInBaseCurrency: new Big(0)
+      });
+
+      credit.value = credit.value.minus(balance);
+      credit.valueInBaseCurrency = credit.valueInBaseCurrency.plus(
+        this.exchangeRateDataService.toCurrency(
+          -balance,
+          accountCurrency,
+          userCurrency
+        )
+      );
+    }
+
+    return creditByCurrency;
+  }
+
   private getDividendsByGroup({
     dividends,
     groupBy
@@ -2221,6 +2317,7 @@ export class PortfolioService {
 
   private async getSummary({
     balanceInBaseCurrency,
+    creditInBaseCurrency = 0,
     emergencyFundHoldingsValueInBaseCurrency,
     filteredValueInBaseCurrency,
     portfolioCalculator,
@@ -2228,6 +2325,7 @@ export class PortfolioService {
     userId
   }: {
     balanceInBaseCurrency: number;
+    creditInBaseCurrency?: number;
     emergencyFundHoldingsValueInBaseCurrency: number;
     filteredValueInBaseCurrency: Big;
     portfolioCalculator: PortfolioCalculator;
@@ -2254,14 +2352,23 @@ export class PortfolioService {
       }
     }
 
+    const snapshot = await portfolioCalculator.getSnapshot();
+
     const {
       dividendYieldPercent,
       dividendYieldPercentWithCurrencyEffect,
-      totalCashInBaseCurrency,
       totalInvestment,
-      totalInvestmentWithCurrencyEffect,
-      currentValueInBaseCurrency: totalAssetsInBaseCurrency
-    } = await portfolioCalculator.getSnapshot();
+      totalInvestmentWithCurrencyEffect
+    } = snapshot;
+
+    // The drawn credit is a liability: add it back to the (negative) cash
+    const totalAssetsInBaseCurrency = new Big(
+      snapshot.currentValueInBaseCurrency
+    ).plus(creditInBaseCurrency);
+
+    const totalCashInBaseCurrency = new Big(
+      snapshot.totalCashInBaseCurrency
+    ).plus(creditInBaseCurrency);
 
     const { performance } = await this.getPerformance({
       userId
@@ -2287,8 +2394,9 @@ export class PortfolioService {
     const fees = await portfolioCalculator.getFeesInBaseCurrency();
     const interest = await portfolioCalculator.getInterestInBaseCurrency();
 
-    const liabilities =
-      await portfolioCalculator.getLiabilitiesInBaseCurrency();
+    const liabilities = (
+      await portfolioCalculator.getLiabilitiesInBaseCurrency()
+    ).plus(creditInBaseCurrency);
 
     const totalBuy = this.getSumOfActivityType({
       userCurrency,
@@ -2303,6 +2411,7 @@ export class PortfolioService {
     }).toNumber();
 
     const cash = new Big(balanceInBaseCurrency)
+      .plus(creditInBaseCurrency)
       .minus(totalEmergencyFund)
       .plus(emergencyFundHoldingsValueInBaseCurrency)
       .toNumber();
@@ -2332,11 +2441,11 @@ export class PortfolioService {
       .toNumber();
 
     // Exclude emergency fund from the financial independence calculation
-    const fireWealthInBaseCurrency = new Big(totalAssetsInBaseCurrency).minus(
-      totalEmergencyFund
-    );
+    const fireWealthInBaseCurrency = totalAssetsInBaseCurrency
+      .minus(creditInBaseCurrency)
+      .minus(totalEmergencyFund);
 
-    const netWorth = new Big(totalAssetsInBaseCurrency)
+    const netWorth = totalAssetsInBaseCurrency
       .plus(excludedAccountsAndActivities)
       .minus(liabilities)
       .toNumber();

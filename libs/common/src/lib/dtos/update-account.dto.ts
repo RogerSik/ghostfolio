@@ -9,6 +9,7 @@ import {
   IsOptional,
   IsString,
   MaxLength,
+  Min,
   ValidateIf
 } from 'class-validator';
 import { isString } from 'lodash-es';
@@ -29,6 +30,15 @@ export class UpdateAccountDto {
     isString(value) ? value.trim() : value
   )
   comment?: string | null;
+
+  /**
+   * The credit line of the account (e.g. a securities-based loan). If set, a
+   * negative balance is treated as a liability instead of negative cash.
+   */
+  @IsNumber()
+  @IsOptional()
+  @Min(0)
+  creditLimit?: number | null;
 
   @IsCurrencyCode()
   currency: string;

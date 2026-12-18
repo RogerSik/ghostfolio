@@ -58,6 +58,34 @@
                 >Cash Balance</gf-value
               >
             </div>
+            @if (creditLimit) {
+              <div class="col-6 mb-3">
+                <gf-value
+                  i18n
+                  size="medium"
+                  [isCurrency]="true"
+                  [isLoading]="isLoading"
+                  [locale]="user?.settings?.locale"
+                  [precision]="balancePrecision"
+                  [unit]="currency"
+                  [value]="creditUsed"
+                  >Credit Used</gf-value
+                >
+              </div>
+              <div class="col-6 mb-3">
+                <gf-value
+                  i18n
+                  size="medium"
+                  [isCurrency]="true"
+                  [isLoading]="isLoading"
+                  [locale]="user?.settings?.locale"
+                  [precision]="balancePrecision"
+                  [unit]="currency"
+                  [value]="creditLimit"
+                  >Credit Limit</gf-value
+                >
+              </div>
+            }
             <div class="col-6 mb-3">
               <gf-value
                 i18n

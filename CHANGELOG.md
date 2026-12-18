@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added a confirmation message to the authorization consent screen of OAuth 2.1 for the server of the Model Context Protocol (MCP) (experimental)
 - Added a tool to get the scratchpad to the server of the Model Context Protocol (MCP) (experimental)
 
+### Added
+
+- Added support for a credit limit in the account to treat a negative cash balance as a liability (e.g. a securities-based loan)
+
 ### Changed
 
 - Improved the usability of the splits table in the asset profile dialog of the admin control panel by adding an actions menu and a confirmation dialog for the deletion (experimental)

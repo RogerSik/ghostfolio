@@ -93,6 +93,8 @@ export class GfAccountDetailDialogComponent implements OnInit {
   protected balance: number;
   protected balancePrecision = 2;
   protected comment: string | null;
+  protected creditLimit: number | null;
+  protected creditUsed: number;
   protected currency: string | null;
   protected dataSource: MatTableDataSource<Activity>;
   protected dividendInBaseCurrency: number;
@@ -260,6 +262,7 @@ export class GfAccountDetailDialogComponent implements OnInit {
           activitiesCount,
           balance,
           comment,
+          creditLimit,
           currency,
           dividendInBaseCurrency,
           interestInBaseCurrency,
@@ -280,6 +283,8 @@ export class GfAccountDetailDialogComponent implements OnInit {
           }
 
           this.comment = comment;
+          this.creditLimit = creditLimit;
+          this.creditUsed = Math.max(-balance, 0);
           this.currency = currency;
           this.dividendInBaseCurrency = dividendInBaseCurrency;
 

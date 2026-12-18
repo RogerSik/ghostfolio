@@ -34,6 +34,7 @@ function createAccountFixture(
     balance: 1000,
     comment: null,
     createdAt: parseRequiredDate('2025-01-01'),
+    creditLimit: null,
     currency: 'USD',
     id: 'account-1',
     name: 'Checking',

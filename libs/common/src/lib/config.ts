@@ -148,6 +148,7 @@ export const DEFAULT_REDACTED_PATHS = [
   'balances[*].value',
   'balances[*].valueInBaseCurrency',
   'comment',
+  'creditLimit',
   'dividendInBaseCurrency',
   'fee',
   'feeInAssetProfileCurrency',
