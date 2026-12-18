@@ -5,6 +5,7 @@
     dividend: activityType === 'DIVIDEND',
     fee: activityType === 'FEE',
     interest: activityType === 'INTEREST',
+    'interest-expense': activityType === 'INTEREST_EXPENSE',
     liability: activityType === 'LIABILITY',
     sell: activityType === 'SELL'
   }"
@@ -15,6 +16,8 @@
     <ion-icon name="add-circle-outline" />
   } @else if (activityType === 'FEE') {
     <ion-icon name="hammer-outline" />
+  } @else if (activityType === 'INTEREST_EXPENSE') {
+    <ion-icon name="remove-circle-outline" />
   } @else if (activityType === 'LIABILITY') {
     <ion-icon name="flame-outline" />
   } @else if (activityType === 'SELL') {

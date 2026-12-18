@@ -10,6 +10,7 @@ import {
   InvestmentItem,
   LineChartItem,
   PortfolioInvestmentsResponse,
+  PortfolioLeverage,
   PortfolioPerformance,
   PortfolioPosition,
   User
@@ -101,6 +102,7 @@ export class GfAnalysisPageComponent implements OnInit {
     { label: $localize`Monthly`, value: 'month' },
     { label: $localize`Yearly`, value: 'year' }
   ];
+  protected leverage: PortfolioLeverage | undefined;
   protected performance: PortfolioPerformance;
   protected readonly PerformanceCalculationType = PerformanceCalculationType;
   protected performanceDataItems: LineChartItem[];
@@ -356,8 +358,9 @@ export class GfAnalysisPageComponent implements OnInit {
         range: this.user?.settings?.dateRange ?? DEFAULT_DATE_RANGE
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(({ chart, dateOfFirstActivity, performance }) => {
+      .subscribe(({ chart, dateOfFirstActivity, leverage, performance }) => {
         this.dateOfFirstActivity = dateOfFirstActivity ?? new Date();
+        this.leverage = leverage;
 
         this.investments = [];
         this.performance = performance;

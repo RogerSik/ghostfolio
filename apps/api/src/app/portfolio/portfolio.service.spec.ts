@@ -34,6 +34,7 @@ import {
   Activity,
   AssetProfileIdentifier,
   Filter,
+  PortfolioLeverage,
   PortfolioSummary
 } from '@ghostfolio/common/interfaces';
 import {
@@ -1359,6 +1360,127 @@ describe('PortfolioService', () => {
     );
   });
 
+  describe('getLeverage', () => {
+    const getLeverage = (args: object) => {
+      return (
+        portfolioService as unknown as {
+          getLeverage: (aArgs: object) => Promise<PortfolioLeverage>;
+        }
+      ).getLeverage(args);
+    };
+
+    const creditAccountId = randomUUID();
+
+    beforeEach(() => {
+      jest.spyOn(accountService, 'getCashDetails').mockResolvedValue({
+        accounts: [
+          {
+            balance: -1000,
+            comment: null,
+            createdAt: parseRequiredDate('2024-01-01'),
+            creditLimit: 5000,
+            currency: 'CHF',
+            id: creditAccountId,
+            name: 'Securities-based loan',
+            platformId: null,
+            updatedAt: parseRequiredDate('2024-01-01'),
+            userId: userDummyData.id
+          }
+        ],
+        balanceInBaseCurrency: -1000
+      });
+
+      jest
+        .spyOn(accountBalanceService, 'getAccountBalances')
+        .mockResolvedValue({
+          balances: [
+            {
+              accountId: creditAccountId,
+              comment: null,
+              date: parseRequiredDate('2024-01-01'),
+              id: randomUUID(),
+              value: 0,
+              valueInBaseCurrency: 0
+            },
+            {
+              accountId: creditAccountId,
+              comment: null,
+              date: parseRequiredDate('2024-01-02'),
+              id: randomUUID(),
+              value: -1000,
+              valueInBaseCurrency: -1000
+            }
+          ]
+        } as Awaited<
+          ReturnType<typeof accountBalanceService.getAccountBalances>
+        >);
+    });
+
+    it('should compare the return on equity after interest with the return on assets', async () => {
+      const leverage = await getLeverage({
+        activities: [
+          {
+            date: parseRequiredDate('2024-01-02'),
+            feeInBaseCurrency: 10,
+            tags: [],
+            type: 'INTEREST_EXPENSE'
+          } as unknown as Activity
+        ],
+        chart: [
+          {
+            date: '2024-01-01',
+            netPerformanceWithCurrencyEffect: 0,
+            netWorth: 1000
+          },
+          {
+            date: '2024-01-02',
+            netPerformanceWithCurrencyEffect: 0,
+            netWorth: 1000
+          },
+          {
+            date: '2024-01-03',
+            netPerformanceWithCurrencyEffect: 290,
+            netWorth: 1290
+          }
+        ],
+        endDate: parseRequiredDate('2024-01-03'),
+        startDate: parseRequiredDate('2024-01-01'),
+        userCurrency: 'CHF',
+        userId: userDummyData.id
+      });
+
+      // Average credit: (0 + 1000 + 1000) / 3, average equity: (1000 + 1000 + 1290) / 3
+      expect(leverage.averageCreditInBaseCurrency).toBeCloseTo(2000 / 3);
+      expect(leverage.averageEquityInBaseCurrency).toBeCloseTo(3290 / 3);
+      expect(leverage.creditInBaseCurrency).toBe(1000);
+      expect(leverage.interestExpenseInBaseCurrency).toBe(10);
+      expect(leverage.leverageRatio).toBeCloseTo(2290 / 1290);
+      expect(leverage.returnOnAssets).toBeCloseTo(290 / (5290 / 3));
+      expect(leverage.returnOnEquity).toBeCloseTo(280 / (3290 / 3));
+      expect(leverage.leverageEffectInBaseCurrency).toBeCloseTo(
+        280 - (290 / (5290 / 3)) * (3290 / 3)
+      );
+    });
+
+    it('should not return anything without an account with a credit line', async () => {
+      jest.spyOn(accountService, 'getCashDetails').mockResolvedValue({
+        accounts: [],
+        balanceInBaseCurrency: 0
+      });
+
+      const leverage = await getLeverage({
+        activities: [],
+        chart: [{ date: '2024-01-01', netWorth: 1000 }],
+        endDate: parseRequiredDate('2024-01-01'),
+        startDate: parseRequiredDate('2024-01-01'),
+        userCurrency: 'CHF',
+        userId: userDummyData.id
+      });
+
+      expect(leverage).toBeUndefined();
+    });
+  });
+
   describe('getPerformance', () => {
     let getPerformanceOfCalculator: jest.Mock;
 
@@ -1372,6 +1494,11 @@ describe('PortfolioService', () => {
       jest
         .spyOn(accountBalanceService, 'getAccountBalanceItems')
         .mockResolvedValue([]);
+
+      jest.spyOn(accountService, 'getCashDetails').mockResolvedValue({
+        accounts: [],
+        balanceInBaseCurrency: 0
+      });
 
       jest
         .spyOn(activitiesService, 'getActivitiesForPortfolioCalculator')

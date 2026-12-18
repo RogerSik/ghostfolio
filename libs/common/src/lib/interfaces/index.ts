@@ -35,6 +35,7 @@ import type {
 } from './oauth-authorize.interface';
 import type { PortfolioChart } from './portfolio-chart.interface';
 import type { PortfolioDetails } from './portfolio-details.interface';
+import type { PortfolioLeverage } from './portfolio-leverage.interface';
 import type { PortfolioPerformance } from './portfolio-performance.interface';
 import type { PortfolioPosition } from './portfolio-position.interface';
 import type { PortfolioReportRule } from './portfolio-report-rule.interface';
@@ -205,6 +206,7 @@ export {
   PortfolioHoldingResponse,
   PortfolioHoldingsResponse,
   PortfolioInvestmentsResponse,
+  PortfolioLeverage,
   PortfolioPerformance,
   PortfolioPerformanceResponse,
   PortfolioPosition,

@@ -165,6 +165,7 @@ export const DEFAULT_REDACTED_PATHS = [
   'holdings[*].netPerformanceWithCurrencyEffect',
   'holdings[*].quantity',
   'holdings[*].valueInBaseCurrency',
+  'interestExpenseInBaseCurrency',
   'interestInBaseCurrency',
   'investmentInBaseCurrencyWithCurrencyEffect',
   'latestActivities[*].fee',

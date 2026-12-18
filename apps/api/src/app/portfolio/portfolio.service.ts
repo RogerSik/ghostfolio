@@ -61,6 +61,7 @@ import {
   PortfolioDetails,
   PortfolioHoldingResponse,
   PortfolioInvestmentsResponse,
+  PortfolioLeverage,
   PortfolioPerformanceResponse,
   PortfolioPosition,
   PortfolioReportResponse,
@@ -1364,6 +1365,16 @@ export class PortfolioService {
       valueWithCurrencyEffect: latestValues?.valueWithCurrencyEffect ?? 0
     };
 
+    const leverage = await this.getLeverage({
+      activities,
+      endDate,
+      filters,
+      startDate,
+      userCurrency,
+      userId,
+      chart: chartOfDateRange ?? []
+    });
+
     const chart =
       groupBy === 'year'
         ? await this.getPerformanceByYear({
@@ -1378,6 +1389,7 @@ export class PortfolioService {
       chart,
       errors,
       hasErrors,
+      leverage,
       dateOfFirstActivity: parseDate(historicalData[0]?.date),
       performance: {
         dividendInBaseCurrency,
@@ -1966,6 +1978,161 @@ export class PortfolioService {
     });
   }
 
+  /**
+   * Compares the performance on the equity (net worth) with the performance on
+   * the total assets in the date range. Only available if an account has a
+   * credit line.
+   */
+  private async getLeverage({
+    activities,
+    chart,
+    endDate,
+    filters,
+    startDate,
+    userCurrency,
+    userId
+  }: {
+    activities: Activity[];
+    chart: HistoricalDataItem[];
+    endDate: Date;
+    filters?: Filter[];
+    startDate: Date;
+    userCurrency: string;
+    userId: string;
+  }): Promise<PortfolioLeverage | undefined> {
+    const { accounts } = await this.accountService.getCashDetails({
+      filters,
+      userId,
+      currency: userCurrency
+    });
+
+    const accountIdsWithCreditLimit = new Set(
+      accounts
+        .filter(({ creditLimit }) => {
+          return (creditLimit ?? 0) > 0;
+        })
+        .map(({ id }) => {
+          return id;
+        })
+    );
+
+    if (accountIdsWithCreditLimit.size === 0) {
+      return undefined;
+    }
+
+    const { balances } = await this.accountBalanceService.getAccountBalances({
+      filters,
+      userCurrency,
+      userId,
+      withExcludedAccounts: false
+    });
+
+    const creditBalances = balances.filter(({ accountId }) => {
+      return accountIdsWithCreditLimit.has(accountId);
+    });
+
+    const firstChartItem = chart.at(0);
+    const lastChartItem = chart.at(-1);
+
+    if (creditBalances.length === 0 || !firstChartItem || !lastChartItem) {
+      return undefined;
+    }
+
+    // The drawn credit of a date is derived from the latest balance of each
+    // account with a credit line up to that date
+    const latestBalanceByAccountId: { [accountId: string]: number } = {};
+    let balanceIndex = 0;
+    let credit = new Big(0);
+    let sumOfCredit = new Big(0);
+    let sumOfEquity = new Big(0);
+
+    for (const { date, netWorth } of chart) {
+      while (
+        balanceIndex < creditBalances.length &&
+        format(creditBalances[balanceIndex].date, DATE_FORMAT) <= date
+      ) {
+        const { accountId, valueInBaseCurrency } = creditBalances[balanceIndex];
+
+        latestBalanceByAccountId[accountId] = valueInBaseCurrency;
+        balanceIndex += 1;
+      }
+
+      credit = getSum(
+        Object.values(latestBalanceByAccountId).map((balance) => {
+          return new Big(Math.max(-balance, 0));
+        })
+      );
+
+      sumOfCredit = sumOfCredit.plus(credit);
+      sumOfEquity = sumOfEquity.plus(netWorth ?? 0);
+    }
+
+    const averageCredit = sumOfCredit.div(chart.length);
+    const averageEquity = sumOfEquity.div(chart.length);
+    const averageAssets = averageEquity.plus(averageCredit);
+
+    const interestExpense = getSum(
+      activities
+        .filter((activity) => {
+          return (
+            !isDraftActivity(activity) &&
+            activity.type === ActivityType.INTEREST_EXPENSE &&
+            !isBefore(activity.date, startDate) &&
+            !isAfter(activity.date, endDate)
+          );
+        })
+        .map(({ feeInBaseCurrency }) => {
+          return new Big(feeInBaseCurrency ?? 0);
+        })
+    );
+
+    // The net performance of the chart does not include the interest expense
+    const netPerformance = new Big(
+      lastChartItem.netPerformanceWithCurrencyEffect ?? 0
+    );
+
+    const netPerformanceAfterInterest = netPerformance.minus(interestExpense);
+
+    const returnOnAssets = averageAssets.gt(0)
+      ? netPerformance.div(averageAssets)
+      : null;
+
+    const returnOnEquity = averageEquity.gt(0)
+      ? netPerformanceAfterInterest.div(averageEquity)
+      : null;
+
+    const days = Math.max(
+      differenceInDays(
+        parseDate(lastChartItem.date) ?? endDate,
+        parseDate(firstChartItem.date) ?? startDate
+      ),
+      1
+    );
+
+    const equity = new Big(lastChartItem.netWorth ?? 0);
+
+    return {
+      averageCreditInBaseCurrency: averageCredit.toNumber(),
+      averageEquityInBaseCurrency: averageEquity.toNumber(),
+      creditInBaseCurrency: credit.toNumber(),
+      effectiveInterestRate: averageCredit.gt(0)
+        ? interestExpense.div(averageCredit).mul(365).div(days).toNumber()
+        : null,
+      interestExpenseInBaseCurrency: interestExpense.toNumber(),
+      leverageEffectInBaseCurrency:
+        returnOnAssets && averageEquity.gt(0)
+          ? netPerformanceAfterInterest
+              .minus(returnOnAssets.mul(averageEquity))
+              .toNumber()
+          : null,
+      leverageRatio: equity.gt(0)
+        ? equity.plus(credit).div(equity).toNumber()
+        : null,
+      returnOnAssets: returnOnAssets?.toNumber() ?? null,
+      returnOnEquity: returnOnEquity?.toNumber() ?? null
+    };
+  }
+
   private getCreditByCurrency({
     cashDetails,
     userCurrency
@@ -2404,6 +2571,19 @@ export class PortfolioService {
       activityType: 'BUY'
     }).toNumber();
 
+    const interestExpense = getSum(
+      nonExcludedActivities
+        .filter((activity) => {
+          return (
+            !isDraftActivity(activity) &&
+            activity.type === ActivityType.INTEREST_EXPENSE
+          );
+        })
+        .map(({ feeInBaseCurrency }) => {
+          return new Big(feeInBaseCurrency ?? 0);
+        })
+    );
+
     const totalSell = this.getSumOfActivityType({
       userCurrency,
       activities: nonExcludedActivities,
@@ -2513,6 +2693,7 @@ export class PortfolioService {
       )
         .plus(fees)
         .toNumber(),
+      interestExpenseInBaseCurrency: interestExpense.toNumber(),
       interestInBaseCurrency: interest.toNumber(),
       liabilitiesInBaseCurrency: liabilities.toNumber(),
       totalAssetsInBaseCurrency: totalAssetsInBaseCurrency.toNumber(),

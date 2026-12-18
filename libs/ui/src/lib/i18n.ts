@@ -47,6 +47,7 @@ const locales = {
   DIVIDEND: $localize`Dividend`,
   FEE: $localize`Fee`,
   INTEREST: $localize`Interest`,
+  INTEREST_EXPENSE: $localize`Interest Expense`,
   LIABILITY: $localize`Liability`,
   SELL: $localize`Sell`,
   VALUABLE: $localize`Valuable`,

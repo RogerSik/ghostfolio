@@ -455,6 +455,9 @@ export class ImportActivitiesService {
             return 'FEE';
           case 'interest':
             return 'INTEREST';
+          case 'interest_expense':
+          case 'interestexpense':
+            return 'INTEREST_EXPENSE';
           case 'liability':
             return 'LIABILITY';
           case 'sell':

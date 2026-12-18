@@ -129,6 +129,25 @@
       />
     </div>
   </div>
+  @if (summary?.interestExpenseInBaseCurrency) {
+    <div class="d-flex py-1 text-body-secondary">
+      <div class="flex-grow-1 indent-1 text-truncate" i18n>
+        thereof Interest Expense
+      </div>
+      <div class="d-flex justify-content-end">
+        <span class="me-1">-</span>
+        <gf-value
+          class="justify-content-end"
+          [isCurrency]="true"
+          [isLoading]="isLoading"
+          [locale]="locale"
+          [precision]="precision"
+          [unit]="displayedCurrency"
+          [value]="summary?.interestExpenseInBaseCurrency"
+        />
+      </div>
+    </div>
+  }
   <div class="row">
     <div class="col"><hr /></div>
   </div>

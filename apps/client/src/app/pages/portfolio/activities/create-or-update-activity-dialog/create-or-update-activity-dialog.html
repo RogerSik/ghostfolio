@@ -49,6 +49,14 @@
               >Revenue for lending out money</small
             >
           </mat-option>
+          <mat-option value="INTEREST_EXPENSE">
+            <span
+              ><b>{{ typesTranslationMap['INTEREST_EXPENSE'] }}</b></span
+            >
+            <small class="d-block lh-1 text-body-secondary text-nowrap" i18n
+              >Cost for borrowing money, e.g. a securities-based loan</small
+            >
+          </mat-option>
           <mat-option value="LIABILITY">
             <span
               ><b>{{ typesTranslationMap['LIABILITY'] }}</b></span
@@ -157,6 +165,7 @@
       [class.d-none]="
         activityForm.get('type')?.value === 'FEE' ||
         activityForm.get('type')?.value === 'INTEREST' ||
+        activityForm.get('type')?.value === 'INTEREST_EXPENSE' ||
         activityForm.get('type')?.value === 'LIABILITY' ||
         activityForm.get('type')?.value === 'VALUABLE'
       "
@@ -168,7 +177,10 @@
     </div>
     <div
       class="mb-3"
-      [class.d-none]="activityForm.get('type')?.value === 'FEE'"
+      [class.d-none]="
+        activityForm.get('type')?.value === 'FEE' ||
+        activityForm.get('type')?.value === 'INTEREST_EXPENSE'
+      "
     >
       <div class="align-items-start d-flex">
         <mat-form-field appearance="outline" class="w-100">
@@ -236,7 +248,13 @@
       "
     >
       <mat-form-field appearance="outline" class="w-100">
-        <mat-label i18n>Fee</mat-label>
+        <mat-label>
+          @if (activityForm.get('type')?.value === 'INTEREST_EXPENSE') {
+            <ng-container i18n>Value</ng-container>
+          } @else {
+            <ng-container i18n>Fee</ng-container>
+          }
+        </mat-label>
         <input formControlName="fee" matInput type="number" />
         <div
           class="ms-2"

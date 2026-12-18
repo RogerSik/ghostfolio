@@ -16,6 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Added support for a credit limit in the account to treat a negative cash balance as a liability (e.g. a securities-based loan)
+- Added the interest expense as a new activity type
+- Added the leverage (return on equity versus return on assets, interest expense and leverage effect) to the analysis page for accounts with a credit limit
 
 ### Changed
 

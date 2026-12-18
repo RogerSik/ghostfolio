@@ -26,6 +26,10 @@
       color: var(--bs-cyan);
     }
 
+    &.interest-expense {
+      color: var(--bs-pink);
+    }
+
     &.liability {
       color: var(--bs-red);
     }

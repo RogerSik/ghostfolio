@@ -247,7 +247,7 @@ export class GfCreateOrUpdateActivityDialogComponent {
       )
       .subscribe(async () => {
         if (
-          ['BUY', 'FEE', 'VALUABLE'].includes(
+          ['BUY', 'FEE', 'INTEREST_EXPENSE', 'VALUABLE'].includes(
             this.activityForm.get('type')?.value
           )
         ) {
@@ -268,7 +268,15 @@ export class GfCreateOrUpdateActivityDialogComponent {
     this.activityForm.get('accountId')?.valueChanges.subscribe((accountId) => {
       const type = this.activityForm.get('type')?.value;
 
-      if (['FEE', 'INTEREST', 'LIABILITY', 'VALUABLE'].includes(type)) {
+      if (
+        [
+          'FEE',
+          'INTEREST',
+          'INTEREST_EXPENSE',
+          'LIABILITY',
+          'VALUABLE'
+        ].includes(type)
+      ) {
         const currency =
           this.data.accounts.find(({ id }) => {
             return id === accountId;
@@ -382,7 +390,9 @@ export class GfCreateOrUpdateActivityDialogComponent {
             .get('searchSymbol')
             ?.removeValidators(Validators.required);
           this.activityForm.get('searchSymbol')?.updateValueAndValidity();
-        } else if (['FEE', 'INTEREST', 'LIABILITY'].includes(type)) {
+        } else if (
+          ['FEE', 'INTEREST', 'INTEREST_EXPENSE', 'LIABILITY'].includes(type)
+        ) {
           const currency =
             this.data.accounts.find(({ id }) => {
               return id === this.activityForm.get('accountId')?.value;
@@ -403,7 +413,7 @@ export class GfCreateOrUpdateActivityDialogComponent {
           this.activityForm.get('name')?.setValidators(Validators.required);
           this.activityForm.get('name')?.updateValueAndValidity();
 
-          if (type === 'FEE') {
+          if (['FEE', 'INTEREST_EXPENSE'].includes(type)) {
             this.activityForm.get('quantity')?.setValue(0);
           } else if (['INTEREST', 'LIABILITY'].includes(type)) {
             this.activityForm.get('quantity')?.setValue(1);
@@ -414,7 +424,7 @@ export class GfCreateOrUpdateActivityDialogComponent {
             ?.removeValidators(Validators.required);
           this.activityForm.get('searchSymbol')?.updateValueAndValidity();
 
-          if (type === 'FEE') {
+          if (['FEE', 'INTEREST_EXPENSE'].includes(type)) {
             this.activityForm.get('unitPrice')?.setValue(0);
           }
         } else {
@@ -492,18 +502,26 @@ export class GfCreateOrUpdateActivityDialogComponent {
       comment: getStringOrNull(this.activityForm.get('comment')?.value),
       currency: this.activityForm.get('currency')?.value,
       customCurrency: this.activityForm.get('currencyOfUnitPrice')?.value,
-      dataSource: ['FEE', 'INTEREST', 'LIABILITY', 'VALUABLE'].includes(
-        this.activityForm.get('type')?.value
-      )
+      dataSource: [
+        'FEE',
+        'INTEREST',
+        'INTEREST_EXPENSE',
+        'LIABILITY',
+        'VALUABLE'
+      ].includes(this.activityForm.get('type')?.value)
         ? 'MANUAL'
         : this.activityForm.get('dataSource')?.value,
       date: this.activityForm.get('date')?.value,
       fee: this.activityForm.get('fee')?.value,
       quantity: this.activityForm.get('quantity')?.value,
       symbol:
-        (['FEE', 'INTEREST', 'LIABILITY', 'VALUABLE'].includes(
-          this.activityForm.get('type')?.value
-        )
+        ([
+          'FEE',
+          'INTEREST',
+          'INTEREST_EXPENSE',
+          'LIABILITY',
+          'VALUABLE'
+        ].includes(this.activityForm.get('type')?.value)
           ? undefined
           : this.activityForm.get('searchSymbol')?.value?.symbol) ??
         this.activityForm.get('name')?.value,

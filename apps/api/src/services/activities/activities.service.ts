@@ -319,7 +319,7 @@ export class ActivitiesService {
     if (accountId && updateAccountBalance === true) {
       let amount = new Big(data.unitPrice).mul(data.quantity);
 
-      if (['BUY', 'FEE'].includes(data.type)) {
+      if (['BUY', 'FEE', 'INTEREST_EXPENSE'].includes(data.type)) {
         amount = amount.mul(-1);
       }
 

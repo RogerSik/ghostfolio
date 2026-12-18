@@ -328,6 +328,165 @@
     </div>
   </div>
 
+  @if (leverage) {
+    <div class="mb-5 row">
+      <div class="col">
+        <mat-card appearance="outlined">
+          <mat-card-header>
+            <mat-card-title class="align-items-center d-flex" i18n
+              >Leverage</mat-card-title
+            >
+          </mat-card-header>
+          <mat-card-content>
+            <div class="d-flex py-1">
+              <div class="flex-grow-1 me-2 text-truncate" i18n>
+                Leverage Ratio
+              </div>
+              <div class="d-flex justify-content-end">
+                <gf-value
+                  class="justify-content-end"
+                  position="end"
+                  unit="×"
+                  [isLoading]="isLoadingInvestmentChart"
+                  [locale]="user?.settings?.locale"
+                  [precision]="2"
+                  [value]="leverage.leverageRatio"
+                />
+              </div>
+            </div>
+            <div class="d-flex py-1">
+              <div class="flex-grow-1 me-2 text-truncate" i18n>Credit</div>
+              <div class="d-flex justify-content-end">
+                <gf-value
+                  class="justify-content-end"
+                  position="end"
+                  [isCurrency]="true"
+                  [isLoading]="isLoadingInvestmentChart"
+                  [locale]="user?.settings?.locale"
+                  [unit]="user?.settings?.baseCurrency"
+                  [value]="leverage.creditInBaseCurrency"
+                />
+              </div>
+            </div>
+            <div class="d-flex py-1 ms-3">
+              <div class="flex-grow-1 me-2 text-truncate" i18n>
+                Average Credit
+              </div>
+              <div class="d-flex justify-content-end">
+                <gf-value
+                  class="justify-content-end"
+                  position="end"
+                  [isCurrency]="true"
+                  [isLoading]="isLoadingInvestmentChart"
+                  [locale]="user?.settings?.locale"
+                  [unit]="user?.settings?.baseCurrency"
+                  [value]="leverage.averageCreditInBaseCurrency"
+                />
+              </div>
+            </div>
+            <div class="d-flex py-1 ms-3">
+              <div class="flex-grow-1 me-2 text-truncate" i18n>
+                Average Equity
+              </div>
+              <div class="d-flex justify-content-end">
+                <gf-value
+                  class="justify-content-end"
+                  position="end"
+                  [isCurrency]="true"
+                  [isLoading]="isLoadingInvestmentChart"
+                  [locale]="user?.settings?.locale"
+                  [unit]="user?.settings?.baseCurrency"
+                  [value]="leverage.averageEquityInBaseCurrency"
+                />
+              </div>
+            </div>
+            <div class="d-flex py-1">
+              <div class="flex-grow-1 me-2 text-truncate" i18n>
+                Interest Expense
+              </div>
+              <div class="d-flex justify-content-end">
+                <gf-value
+                  class="justify-content-end"
+                  position="end"
+                  [isCurrency]="true"
+                  [isLoading]="isLoadingInvestmentChart"
+                  [locale]="user?.settings?.locale"
+                  [unit]="user?.settings?.baseCurrency"
+                  [value]="leverage.interestExpenseInBaseCurrency"
+                />
+              </div>
+            </div>
+            <div class="d-flex py-1 ms-3">
+              <div class="flex-grow-1 me-2 text-truncate" i18n>
+                Effective Interest Rate (p.a.)
+              </div>
+              <div class="d-flex justify-content-end">
+                <gf-value
+                  class="justify-content-end"
+                  position="end"
+                  [isLoading]="isLoadingInvestmentChart"
+                  [isPercent]="true"
+                  [locale]="user?.settings?.locale"
+                  [value]="leverage.effectiveInterestRate"
+                />
+              </div>
+            </div>
+            <div><hr /></div>
+            <div class="d-flex py-1">
+              <div class="flex-grow-1 me-2 text-truncate" i18n>
+                Return on Assets (without leverage, before interest)
+              </div>
+              <div class="d-flex justify-content-end">
+                <gf-value
+                  class="justify-content-end"
+                  position="end"
+                  [colorizeSign]="true"
+                  [isLoading]="isLoadingInvestmentChart"
+                  [isPercent]="true"
+                  [locale]="user?.settings?.locale"
+                  [value]="leverage.returnOnAssets"
+                />
+              </div>
+            </div>
+            <div class="d-flex py-1">
+              <div class="flex-grow-1 me-2 text-truncate" i18n>
+                Return on Equity
+              </div>
+              <div class="d-flex justify-content-end">
+                <gf-value
+                  class="justify-content-end"
+                  position="end"
+                  [colorizeSign]="true"
+                  [isLoading]="isLoadingInvestmentChart"
+                  [isPercent]="true"
+                  [locale]="user?.settings?.locale"
+                  [value]="leverage.returnOnEquity"
+                />
+              </div>
+            </div>
+            <div class="d-flex fw-bold py-1">
+              <div class="flex-grow-1 me-2 text-truncate" i18n>
+                Leverage Effect (after interest)
+              </div>
+              <div class="d-flex justify-content-end">
+                <gf-value
+                  class="justify-content-end"
+                  position="end"
+                  [colorizeSign]="true"
+                  [isCurrency]="true"
+                  [isLoading]="isLoadingInvestmentChart"
+                  [locale]="user?.settings?.locale"
+                  [unit]="user?.settings?.baseCurrency"
+                  [value]="leverage.leverageEffectInBaseCurrency"
+                />
+              </div>
+            </div>
+          </mat-card-content>
+        </mat-card>
+      </div>
+    </div>
+  }
+
   <div class="mb-5 row">
     <div class="col-md-6 mb-3">
       <mat-card appearance="outlined" class="h-100">
