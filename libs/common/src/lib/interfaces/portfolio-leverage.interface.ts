@@ -4,9 +4,17 @@ export interface PortfolioLeverage {
   creditInBaseCurrency: number;
 
   /**
-   * Interest expense in relation to the average credit, annualized
+   * Interest expense in relation to the drawn credit per day up to the latest
+   * interest expense (interest is charged in arrears), annualized. Accounts
+   * with a credit line but without interest expense count as interest-free
    */
   effectiveInterestRate: number | null;
+
+  /**
+   * Date of the latest interest expense in the range (yyyy-MM-dd), null if
+   * there is none
+   */
+  interestBookedUntil: string | null;
 
   interestExpenseInBaseCurrency: number;
 

@@ -97,6 +97,7 @@ import {
 } from '@prisma/client';
 import { Big } from 'big.js';
 import {
+  addDays,
   differenceInDays,
   endOfDay,
   format,
@@ -104,6 +105,7 @@ import {
   isBefore,
   isSameMonth,
   isSameYear,
+  max,
   min,
   parseISO,
   set,
@@ -2033,20 +2035,68 @@ export class PortfolioService {
 
     const firstChartItem = chart.at(0);
     const lastChartItem = chart.at(-1);
+    const firstChartDate = firstChartItem && parseDate(firstChartItem.date);
+    const lastChartDate = lastChartItem && parseDate(lastChartItem.date);
 
-    if (creditBalances.length === 0 || !firstChartItem || !lastChartItem) {
+    if (
+      creditBalances.length === 0 ||
+      !firstChartItem ||
+      !lastChartItem ||
+      !firstChartDate ||
+      !lastChartDate
+    ) {
       return undefined;
     }
 
-    // The drawn credit of a date is derived from the latest balance of each
-    // account with a credit line up to that date
+    const interestExpenseActivities = activities.filter((activity) => {
+      return (
+        !isDraftActivity(activity) &&
+        activity.type === ActivityType.INTEREST_EXPENSE &&
+        !isBefore(activity.date, startDate) &&
+        !isAfter(activity.date, endDate)
+      );
+    });
+
+    const interestExpense = getSum(
+      interestExpenseActivities.map(({ feeInBaseCurrency }) => {
+        return new Big(feeInBaseCurrency ?? 0);
+      })
+    );
+
+    // Interest is charged in arrears (e.g. quarterly), so the effective
+    // interest rate only covers the days up to the latest interest expense
+    const interestBookedUntil =
+      interestExpenseActivities.length > 0
+        ? format(
+            max(
+              interestExpenseActivities.map(({ date }) => {
+                return date;
+              })
+            ),
+            DATE_FORMAT
+          )
+        : null;
+
+    // Day by day, as the chart is not evenly spaced: the drawn credit of a day
+    // is derived from the latest balance of each account with a credit line,
+    // the equity from the latest net worth of the chart up to that day
     const latestBalanceByAccountId: { [accountId: string]: number } = {};
     let balanceIndex = 0;
+    let chartIndex = 0;
     let credit = new Big(0);
+    let creditUntilInterestBooked = new Big(0);
+    let days = 0;
+    let netWorth = new Big(0);
     let sumOfCredit = new Big(0);
     let sumOfEquity = new Big(0);
 
-    for (const { date, netWorth } of chart) {
+    for (
+      let day = firstChartDate;
+      !isAfter(day, lastChartDate);
+      day = addDays(day, 1)
+    ) {
+      const date = format(day, DATE_FORMAT);
+
       while (
         balanceIndex < creditBalances.length &&
         format(creditBalances[balanceIndex].date, DATE_FORMAT) <= date
@@ -2057,34 +2107,29 @@ export class PortfolioService {
         balanceIndex += 1;
       }
 
+      while (chartIndex < chart.length && chart[chartIndex].date <= date) {
+        netWorth = new Big(chart[chartIndex].netWorth ?? 0);
+        chartIndex += 1;
+      }
+
       credit = getSum(
         Object.values(latestBalanceByAccountId).map((balance) => {
           return new Big(Math.max(-balance, 0));
         })
       );
 
+      days += 1;
       sumOfCredit = sumOfCredit.plus(credit);
-      sumOfEquity = sumOfEquity.plus(netWorth ?? 0);
+      sumOfEquity = sumOfEquity.plus(netWorth);
+
+      if (interestBookedUntil && date <= interestBookedUntil) {
+        creditUntilInterestBooked = creditUntilInterestBooked.plus(credit);
+      }
     }
 
-    const averageCredit = sumOfCredit.div(chart.length);
-    const averageEquity = sumOfEquity.div(chart.length);
+    const averageCredit = sumOfCredit.div(days);
+    const averageEquity = sumOfEquity.div(days);
     const averageAssets = averageEquity.plus(averageCredit);
-
-    const interestExpense = getSum(
-      activities
-        .filter((activity) => {
-          return (
-            !isDraftActivity(activity) &&
-            activity.type === ActivityType.INTEREST_EXPENSE &&
-            !isBefore(activity.date, startDate) &&
-            !isAfter(activity.date, endDate)
-          );
-        })
-        .map(({ feeInBaseCurrency }) => {
-          return new Big(feeInBaseCurrency ?? 0);
-        })
-    );
 
     // The net performance of the chart does not include the interest expense
     const netPerformance = new Big(
@@ -2101,23 +2146,17 @@ export class PortfolioService {
       ? netPerformanceAfterInterest.div(averageEquity)
       : null;
 
-    const days = Math.max(
-      differenceInDays(
-        parseDate(lastChartItem.date) ?? endDate,
-        parseDate(firstChartItem.date) ?? startDate
-      ),
-      1
-    );
-
     const equity = new Big(lastChartItem.netWorth ?? 0);
 
     return {
       averageCreditInBaseCurrency: averageCredit.toNumber(),
       averageEquityInBaseCurrency: averageEquity.toNumber(),
       creditInBaseCurrency: credit.toNumber(),
-      effectiveInterestRate: averageCredit.gt(0)
-        ? interestExpense.div(averageCredit).mul(365).div(days).toNumber()
+      // Interest expense per day of drawn credit until it was booked, annualized
+      effectiveInterestRate: creditUntilInterestBooked.gt(0)
+        ? interestExpense.mul(365).div(creditUntilInterestBooked).toNumber()
         : null,
+      interestBookedUntil,
       interestExpenseInBaseCurrency: interestExpense.toNumber(),
       leverageEffectInBaseCurrency:
         returnOnAssets && averageEquity.gt(0)

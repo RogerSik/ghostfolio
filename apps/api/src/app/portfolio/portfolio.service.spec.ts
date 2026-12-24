@@ -1460,6 +1460,117 @@ describe('PortfolioService', () => {
       expect(leverage.leverageEffectInBaseCurrency).toBeCloseTo(
         280 - (290 / (5290 / 3)) * (3290 / 3)
       );
+
+      // Interest booked on 2024-01-02 covers 0 + 1000 of credit per day
+      expect(leverage.effectiveInterestRate).toBeCloseTo((10 * 365) / 1000);
+      expect(leverage.interestBookedUntil).toBe('2024-01-02');
+    });
+
+    it('should average the credit and the equity per day of an unevenly spaced chart', async () => {
+      const leverage = await getLeverage({
+        activities: [],
+        chart: [
+          { date: '2024-01-01', netWorth: 1000 },
+          { date: '2024-01-10', netWorth: 2000 }
+        ],
+        endDate: parseRequiredDate('2024-01-10'),
+        startDate: parseRequiredDate('2024-01-01'),
+        userCurrency: 'CHF',
+        userId: userDummyData.id
+      });
+
+      // Credit: 0 on 2024-01-01, 1000 on the 9 days after; equity: 1000 until
+      // the next chart item on 2024-01-10
+      expect(leverage.averageCreditInBaseCurrency).toBeCloseTo(9000 / 10);
+      expect(leverage.averageEquityInBaseCurrency).toBeCloseTo(11000 / 10);
+      expect(leverage.effectiveInterestRate).toBeNull();
+      expect(leverage.interestBookedUntil).toBeNull();
+    });
+
+    it('should only rate the credit up to the latest interest expense and count interest-free credit', async () => {
+      const interestFreeAccountId = randomUUID();
+
+      jest.spyOn(accountService, 'getCashDetails').mockResolvedValue({
+        accounts: [
+          {
+            balance: -1000,
+            comment: null,
+            createdAt: parseRequiredDate('2024-01-01'),
+            creditLimit: 5000,
+            currency: 'CHF',
+            id: creditAccountId,
+            name: 'Securities-based loan',
+            platformId: null,
+            updatedAt: parseRequiredDate('2024-01-01'),
+            userId: userDummyData.id
+          },
+          {
+            balance: -500,
+            comment: null,
+            createdAt: parseRequiredDate('2024-01-01'),
+            creditLimit: 1000,
+            currency: 'CHF',
+            id: interestFreeAccountId,
+            name: 'Credit card',
+            platformId: null,
+            updatedAt: parseRequiredDate('2024-01-01'),
+            userId: userDummyData.id
+          }
+        ],
+        balanceInBaseCurrency: -1500
+      });
+
+      jest
+        .spyOn(accountBalanceService, 'getAccountBalances')
+        .mockResolvedValue({
+          balances: [
+            {
+              accountId: creditAccountId,
+              comment: null,
+              date: parseRequiredDate('2024-01-01'),
+              id: randomUUID(),
+              value: -1000,
+              valueInBaseCurrency: -1000
+            },
+            {
+              accountId: interestFreeAccountId,
+              comment: null,
+              date: parseRequiredDate('2024-01-01'),
+              id: randomUUID(),
+              value: -500,
+              valueInBaseCurrency: -500
+            }
+          ]
+        } as Awaited<
+          ReturnType<typeof accountBalanceService.getAccountBalances>
+        >);
+
+      const leverage = await getLeverage({
+        activities: [
+          {
+            date: parseRequiredDate('2024-01-02'),
+            feeInBaseCurrency: 10,
+            tags: [],
+            type: 'INTEREST_EXPENSE'
+          } as unknown as Activity
+        ],
+        chart: [
+          { date: '2024-01-01', netWorth: 1000 },
+          { date: '2024-01-02', netWorth: 1000 },
+          { date: '2024-01-03', netWorth: 1000 },
+          { date: '2024-01-04', netWorth: 1000 }
+        ],
+        endDate: parseRequiredDate('2024-01-04'),
+        startDate: parseRequiredDate('2024-01-01'),
+        userCurrency: 'CHF',
+        userId: userDummyData.id
+      });
+
+      // 1500 of credit on 2 days until the interest expense, the days after
+      // are not charged yet
+      expect(leverage.averageCreditInBaseCurrency).toBe(1500);
+      expect(leverage.effectiveInterestRate).toBeCloseTo((10 * 365) / 3000);
+      expect(leverage.interestBookedUntil).toBe('2024-01-02');
     });
 
     it('should not return anything without an account with a credit line', async () => {
